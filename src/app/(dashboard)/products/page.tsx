@@ -22,6 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { tokenMatch } from "@/lib/match";
 import {
   Dialog,
   DialogContent,
@@ -145,13 +146,12 @@ export default function ProductsPage() {
   );
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = search.trim();
     const codeQuery = codeSearch.trim().toLowerCase();
     return products.filter((p) => {
+      // Word-order-insensitive across title, code and group.
       const matchesSearch = !q
-        || formatProductTitle(p.group, p.name).toLowerCase().includes(q)
-        || p.code.toLowerCase().includes(q)
-        || (p.group ?? "").toLowerCase().includes(q);
+        || tokenMatch(`${formatProductTitle(p.group, p.name)} ${p.code} ${p.group ?? ""}`, q);
       const matchesCode = !codeQuery || p.code.toLowerCase().includes(codeQuery);
       return matchesSearch && matchesCode;
     });

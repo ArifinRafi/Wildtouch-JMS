@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { thumbUrl } from "@/lib/cloudinary";
+import { rankMatches } from "@/lib/match";
 import { useProducts } from "@/lib/hooks/use-products";
 
 export interface CellState { product: string; image: string; qty: number }
@@ -248,11 +249,9 @@ function ProductPicker({
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return products.slice(0, 8);
-    return products.filter((p) => p.name.toLowerCase().includes(q)).slice(0, 8);
-  }, [query, products]);
+  // Word-order-insensitive, ranked matching ("orange penguin" finds
+  // "Orange Feet Penguin"); best matches first.
+  const matches = useMemo(() => rankMatches(products, query, (p) => p.name, 12), [query, products]);
 
   return (
     <div className="relative">

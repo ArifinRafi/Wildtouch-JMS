@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatProductTitle } from "@/lib/product-title";
+import { tokenMatch } from "@/lib/match";
 
 type ResultType = "client" | "product" | "order" | "invoice" | "planogram";
 
@@ -60,30 +61,37 @@ export function GlobalSearch() {
   const fetchedRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Lazily load the searchable datasets the first time the box is focused.
+  // One compact request (just the searched fields) instead of five
+  // full-document list endpoints — the old way waited on the slowest of five
+  // serverless calls before anything could match.
   const ensureData = useCallback(async () => {
     if (fetchedRef.current) return;
     fetchedRef.current = true;
     setLoading(true);
     try {
-      const [clients, products, orders, invoices, planograms] = await Promise.all([
-        fetch("/api/clients").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch("/api/products").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch("/api/orders").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch("/api/invoices").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-        fetch("/api/planograms").then((r) => (r.ok ? r.json() : [])).catch(() => []),
-      ]);
+      const res = await fetch("/api/search-index");
+      if (!res.ok) return;
+      const d = await res.json();
       setData({
-        clients: Array.isArray(clients) ? clients : [],
-        products: Array.isArray(products) ? products : [],
-        orders: Array.isArray(orders) ? orders : [],
-        invoices: Array.isArray(invoices) ? invoices : [],
-        planograms: Array.isArray(planograms) ? planograms : [],
+        clients: Array.isArray(d?.clients) ? d.clients : [],
+        products: Array.isArray(d?.products) ? d.products : [],
+        orders: Array.isArray(d?.orders) ? d.orders : [],
+        invoices: Array.isArray(d?.invoices) ? d.invoices : [],
+        planograms: Array.isArray(d?.planograms) ? d.planograms : [],
       });
+    } catch { /* leave empty; retried on next focus via fetchedRef reset below */
+      fetchedRef.current = false;
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // Warm the index shortly after the page loads so the dropdown is instant
+  // by the time the user clicks the box.
+  useEffect(() => {
+    const t = setTimeout(() => { ensureData(); }, 1200);
+    return () => clearTimeout(t);
+  }, [ensureData]);
 
   // Close the dropdown when clicking outside.
   useEffect(() => {
@@ -96,9 +104,10 @@ export function GlobalSearch() {
   }, [open]);
 
   const results = useMemo<SearchResult[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return [];
-    const has = (...vals: (string | undefined)[]) => vals.some((v) => (v ?? "").toLowerCase().includes(q));
+    // Word-order-insensitive: "santa gold" matches "Gold Santa".
+    const has = (...vals: (string | undefined)[]) => tokenMatch(vals.filter(Boolean).join(" "), q);
 
     const clients: SearchResult[] = data.clients
       .filter((c) => has(c.name, c.id, c.city, c.email))
