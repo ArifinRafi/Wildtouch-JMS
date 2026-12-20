@@ -52,7 +52,7 @@ export function PlanogramEditor({
   const [error, setError] = useState("");
   const { products } = useProducts();
   const productOptions = useMemo(
-    () => products.map((p) => ({ name: p.name, image: p.image })),
+    () => products.map((p) => ({ name: p.name, image: p.image, code: p.code ?? "", group: p.group ?? "" })),
     [products],
   );
 
@@ -209,8 +209,8 @@ function CellEditor({
   onQty,
 }: {
   cell: CellState;
-  products: { name: string; image: string | null }[];
-  onSelect: (p: { name: string; image: string | null }) => void;
+  products: PickerProduct[];
+  onSelect: (p: PickerProduct) => void;
   onClear: () => void;
   onQty: (v: number) => void;
 }) {
@@ -238,20 +238,25 @@ function CellEditor({
   return <ProductPicker products={products} onSelect={onSelect} />;
 }
 
+type PickerProduct = { name: string; image: string | null; code?: string; group?: string };
+
 /** Type-ahead picker: cells can only use products that already exist. */
 function ProductPicker({
   products,
   onSelect,
 }: {
-  products: { name: string; image: string | null }[];
-  onSelect: (p: { name: string; image: string | null }) => void;
+  products: PickerProduct[];
+  onSelect: (p: PickerProduct) => void;
 }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
 
   // Word-order-insensitive, ranked matching ("orange penguin" finds
-  // "Orange Feet Penguin"); best matches first.
-  const matches = useMemo(() => rankMatches(products, query, (p) => p.name, 12), [query, products]);
+  // "Orange Feet Penguin"); also matches the code and product line.
+  const matches = useMemo(
+    () => rankMatches(products, query, (p) => `${p.name} ${p.code ?? ""} ${p.group ?? ""}`, 12),
+    [query, products],
+  );
 
   return (
     <div className="relative">
@@ -281,7 +286,17 @@ function ProductPicker({
                 ) : (
                   <Package className="h-4 w-4 text-muted-foreground/40 shrink-0" />
                 )}
-                <span className="truncate">{p.name}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{p.name}</span>
+                  {p.code && (
+                    <span className="block truncate font-mono text-[10px] text-muted-foreground">{p.code}</span>
+                  )}
+                </span>
+                {p.group && (
+                  <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-primary">
+                    {p.group}
+                  </span>
+                )}
               </button>
             ))
           )}
