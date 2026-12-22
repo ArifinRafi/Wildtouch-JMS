@@ -77,10 +77,17 @@ export default function PlanogramStepPage() {
     if (rowInited.current === customPg.id) return;
     rowInited.current = customPg.id;
     queueMicrotask(() => {
+      // Always shape the grid to the planogram's CURRENT layout, then overlay
+      // any quantities the user already typed into the draft. A planogram
+      // edited mid-draft (new rows/cells added) would otherwise revive the
+      // stale pre-edit snapshot, silently zeroing the new products out of the
+      // order and its stock check.
+      const fresh = customPg.sides.map((s) => s.rows.map((r) => r.cells.map((c) => c.qty)));
+      const saved = draft.rowQty;
       setRowQty(
-        draft.rowQty && draft.rowQty.length
-          ? draft.rowQty
-          : customPg.sides.map((s) => s.rows.map((r) => r.cells.map((c) => c.qty))),
+        saved && saved.length
+          ? fresh.map((side, si) => side.map((row, ri) => row.map((q, ci) => saved[si]?.[ri]?.[ci] ?? q)))
+          : fresh,
       );
       setRowActive(0);
     });
