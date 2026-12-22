@@ -16,7 +16,7 @@ export interface ConfirmedOrderInput {
   client?: Record<string, unknown>;
   agent?: Record<string, unknown>;
   orderSource?: string;
-  lineItems?: Array<{ code?: string; description?: string; category?: string; qtyOrdered?: number }>;
+  lineItems?: Array<{ code?: string; productId?: string; description?: string; category?: string; qtyOrdered?: number }>;
   componentRequirements?: unknown[];
   shipping?: number;
   vatRate?: number;

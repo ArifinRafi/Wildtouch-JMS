@@ -39,6 +39,11 @@ export default function InventoryStepPage() {
   // Lookups for BOM resolution. Many catalogue products share a display name
   // across product lines (Magnet "Leopard" vs Pin Badge "Leopard"), so a line
   // item's product code is authoritative; names are only a legacy fallback.
+  const productById = useMemo(() => {
+    const m = new Map<string, (typeof products)[number]>();
+    for (const p of products) if (p.id) m.set(p.id, p);
+    return m;
+  }, [products]);
   const productByCode = useMemo(() => {
     const m = new Map<string, (typeof products)[number]>();
     for (const p of products) if (p.code?.trim()) m.set(p.code.trim().toLowerCase(), p);
@@ -68,6 +73,10 @@ export default function InventoryStepPage() {
     // Pass 1: resolve what's unambiguous (by code, or a unique name) and note
     // which product group dominates this order — used to break name ties.
     const resolve = (li: (typeof draft.lineItems)[number]) => {
+      // The planogram cell's product id is exact — codes and names only back
+      // up planograms saved before ids (or codes) were stamped into cells.
+      const byId = li.productId ? productById.get(li.productId) : undefined;
+      if (byId) return byId;
       const byCode = li.code ? productByCode.get(li.code.trim().toLowerCase()) : undefined;
       if (byCode) return byCode;
       const candidates = productsByName.get(normalizeName(li.description)) ?? [];
@@ -107,7 +116,7 @@ export default function InventoryStepPage() {
       return as - bs || a.code.localeCompare(b.code);
     });
     return { requirements, noBom: noBomList };
-  }, [draft.lineItems, productByCode, productsByName, stockByCode]);
+  }, [draft.lineItems, productById, productByCode, productsByName, stockByCode]);
 
   const shortCount = requirements.filter((r) => r.available < r.qtyRequired).length;
   const okCount = requirements.length - shortCount;

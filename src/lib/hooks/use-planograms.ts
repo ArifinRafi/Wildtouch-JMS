@@ -7,6 +7,7 @@ export interface CustomPlanogramCell {
   product: string;
   /** Catalogue product code — disambiguates same-named products (may be absent on old planograms). */
   code?: string;
+  productId?: string;
   /** Product image URL (auto-filled from the product). */
   image: string;
   /** Quantity of this product in this cell. */

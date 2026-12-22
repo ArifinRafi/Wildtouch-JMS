@@ -20,11 +20,11 @@ import { thumbUrl } from "@/lib/cloudinary";
 import { rankMatches } from "@/lib/match";
 import { useProducts } from "@/lib/hooks/use-products";
 
-export interface CellState { product: string; code: string; image: string; qty: number }
+export interface CellState { product: string; code: string; productId: string; image: string; qty: number }
 export interface RowState { description: string; cells: CellState[] }
 export interface SideState { label: string; columns: number; rows: RowState[]; charms: string }
 
-export const emptyCell = (): CellState => ({ product: "", code: "", image: "", qty: 0 });
+export const emptyCell = (): CellState => ({ product: "", code: "", productId: "", image: "", qty: 0 });
 
 /**
  * The planogram grid editor — shared by "new planogram" (after the setup step)
@@ -52,7 +52,7 @@ export function PlanogramEditor({
   const [error, setError] = useState("");
   const { products } = useProducts();
   const productOptions = useMemo(
-    () => products.map((p) => ({ name: p.name, image: p.image, code: p.code ?? "", group: p.group ?? "" })),
+    () => products.map((p) => ({ id: p.id, name: p.name, image: p.image, code: p.code ?? "", group: p.group ?? "" })),
     [products],
   );
 
@@ -66,8 +66,8 @@ export function PlanogramEditor({
 
   const setCellQty = (ri: number, ci: number, v: number) =>
     mutateCell(ri, ci, (c) => ({ ...c, qty: Math.max(0, v) }));
-  const setCellProduct = (ri: number, ci: number, name: string, code: string, image: string) =>
-    mutateCell(ri, ci, (c) => ({ ...c, product: name, code, image, qty: c.qty > 0 ? c.qty : 1 }));
+  const setCellProduct = (ri: number, ci: number, name: string, code: string, productId: string, image: string) =>
+    mutateCell(ri, ci, (c) => ({ ...c, product: name, code, productId, image, qty: c.qty > 0 ? c.qty : 1 }));
   const clearCellProduct = (ri: number, ci: number) =>
     mutateCell(ri, ci, () => emptyCell());
   const setRowDescription = (ri: number, v: string) =>
@@ -155,7 +155,7 @@ export function PlanogramEditor({
                         <CellEditor
                           cell={c}
                           products={productOptions}
-                          onSelect={(p) => setCellProduct(ri, ci, p.name, p.code ?? "", p.image ?? "")}
+                          onSelect={(p) => setCellProduct(ri, ci, p.name, p.code ?? "", p.id ?? "", p.image ?? "")}
                           onClear={() => clearCellProduct(ri, ci)}
                           onQty={(v) => setCellQty(ri, ci, v)}
                         />
@@ -238,7 +238,7 @@ function CellEditor({
   return <ProductPicker products={products} onSelect={onSelect} />;
 }
 
-type PickerProduct = { name: string; image: string | null; code?: string; group?: string };
+type PickerProduct = { id?: string; name: string; image: string | null; code?: string; group?: string };
 
 /** Type-ahead picker: cells can only use products that already exist. */
 function ProductPicker({

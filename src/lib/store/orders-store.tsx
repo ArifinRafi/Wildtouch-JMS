@@ -13,6 +13,8 @@ import type { PlanogramQuantities } from "@/lib/planogram-pdf";
 
 export interface OrderLineItem {
   code: string;
+  /** Catalogue product id — exact identity when the line came from a planogram cell. */
+  productId?: string;
   description: string;
   category?: string;
   qtyOrdered: number;

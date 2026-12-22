@@ -16,6 +16,7 @@ export const ORDER_STATUSES = [
 const LineItemSchema = new Schema(
   {
     code: { type: String, default: "" },
+    productId: { type: String, default: "" },
     description: { type: String, default: "" },
     category: { type: String, default: "" },
     qtyOrdered: { type: Number, default: 0, min: 0 },
