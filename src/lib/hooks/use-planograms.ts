@@ -5,6 +5,8 @@ import { useEffect, useState, useCallback } from "react";
 export interface CustomPlanogramCell {
   /** Selected product name (empty if none). */
   product: string;
+  /** Catalogue product code — disambiguates same-named products (may be absent on old planograms). */
+  code?: string;
   /** Product image URL (auto-filled from the product). */
   image: string;
   /** Quantity of this product in this cell. */

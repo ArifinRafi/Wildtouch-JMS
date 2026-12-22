@@ -5,6 +5,8 @@ import { requireAdmin, isResponse, sessionUser } from "@/lib/authz";
 import { Invoice, serializeInvoice } from "@/lib/models/Invoice";
 import { Order } from "@/lib/models/Order";
 import { logActivity } from "@/lib/activity";
+import { restoreStockDeduction } from "@/lib/orders/stock";
+import { WhiteboardOrderModel } from "@/lib/models/WhiteboardOrder";
 import { isInvoicePaymentStatus } from "@/lib/invoice-status";
 import { finalizeInvoiceCredit, restoreInvoiceCredit } from "@/lib/credit-notes";
 
@@ -117,8 +119,12 @@ export async function DELETE(
     // Remove every invoice for this order (main + partials), then the order itself.
     const invRes = await Invoice.deleteMany({ orderId });
     deletedInvoices = invRes.deletedCount ?? 1;
-    const ordRes = await Order.deleteOne({ _id: orderId });
-    orderDeleted = (ordRes.deletedCount ?? 0) > 0;
+    const orderDoc = await Order.findByIdAndDelete(orderId).lean();
+    orderDeleted = !!orderDoc;
+    // Put the components the deleted order deducted back into stock.
+    if (orderDoc) await restoreStockDeduction(orderDoc.componentRequirements);
+    // Remove the whiteboard entry that confirming the order auto-created.
+    if (orderDoc?.orderNumber) await WhiteboardOrderModel.deleteMany({ orderNumber: orderDoc.orderNumber });
   } else {
     await Invoice.findByIdAndDelete(id);
   }

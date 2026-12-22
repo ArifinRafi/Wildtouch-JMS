@@ -4,6 +4,8 @@ import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 const PlanogramCellSchema = new Schema(
   {
     product: { type: String, default: "" },
+    /** Catalogue product code — disambiguates same-named products across lines. */
+    code: { type: String, default: "" },
     image: { type: String, default: "" },
     qty: { type: Number, default: 0, min: 0 },
   },
@@ -61,8 +63,8 @@ export function slugify(name: string): string {
     .slice(0, 60);
 }
 
-export interface CleanCell { product: string; image: string; qty: number }
-interface RawCell { product?: string | null; image?: string | null; qty?: number | null }
+export interface CleanCell { product: string; code: string; image: string; qty: number }
+interface RawCell { product?: string | null; code?: string | null; image?: string | null; qty?: number | null }
 interface RawRow {
   description?: string | null;
   cells?: (number | RawCell | null)[] | null;
@@ -76,12 +78,13 @@ function normalizeCell(c: number | RawCell | null | undefined, fallback: { produ
   if (c != null && typeof c === "object") {
     return {
       product: String(c.product ?? "").trim(),
+      code: String(c.code ?? "").trim(),
       image: String(c.image ?? ""),
       qty: Math.max(0, Number(c.qty) || 0),
     };
   }
   // Legacy: cell was a bare quantity; product/image came from the row.
-  return { product: fallback.product, image: fallback.image, qty: Math.max(0, Number(c) || 0) };
+  return { product: fallback.product, code: "", image: fallback.image, qty: Math.max(0, Number(c) || 0) };
 }
 
 /** Normalize a raw row into { description, cells } with per-cell products. */
@@ -92,7 +95,7 @@ function normalizeRow(r: RawRow): { description: string; cells: CleanCell[] } {
   return { description: String(r.description ?? ""), cells: raw.map((c) => normalizeCell(c, fallback)) };
 }
 
-const emptyCell = (): CleanCell => ({ product: "", image: "", qty: 0 });
+const emptyCell = (): CleanCell => ({ product: "", code: "", image: "", qty: 0 });
 
 /** Normalize raw side input (from the API) into clean, column-padded sides. */
 export function cleanSides(raw: unknown): { label: string; columns: number; rows: { description: string; cells: CleanCell[] }[]; charms: string }[] {

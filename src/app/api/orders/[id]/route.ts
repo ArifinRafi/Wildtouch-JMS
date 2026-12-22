@@ -6,6 +6,8 @@ import { Order, serializeOrder } from "@/lib/models/Order";
 import { Invoice } from "@/lib/models/Invoice";
 import { restoreInvoiceCredit } from "@/lib/credit-notes";
 import { logActivity } from "@/lib/activity";
+import { restoreStockDeduction } from "@/lib/orders/stock";
+import { WhiteboardOrderModel } from "@/lib/models/WhiteboardOrder";
 import { normalizeOrderSource } from "@/lib/order-source";
 
 export async function GET(
@@ -115,6 +117,10 @@ export async function DELETE(
   await Invoice.deleteMany({ orderId: id });
   const deleted = await Order.findByIdAndDelete(id).lean();
   if (!deleted) return NextResponse.json({ error: "not found" }, { status: 404 });
+  // Put the components this order deducted back into stock.
+  await restoreStockDeduction(deleted.componentRequirements);
+  // Remove the whiteboard entry that confirming this order auto-created.
+  if (deleted.orderNumber) await WhiteboardOrderModel.deleteMany({ orderNumber: deleted.orderNumber });
   await logActivity({
     action: "deleted",
     entityType: "order",

@@ -129,12 +129,23 @@ export default function PlanogramStepPage() {
   const rowGrand = rowQty.reduce((s, side) => s + side.reduce((a, row) => a + row.reduce((x, y) => x + y, 0), 0), 0);
   const rowNext = (): boolean => {
     if (!customPg) return false;
-    const map = new Map<string, number>();
+    // Key by code+name so two different products that share a display name
+    // (e.g. the Magnet "Leopard" vs the Pin Badge "Leopard") stay separate lines.
+    const map = new Map<string, { name: string; code: string; qty: number }>();
     customPg.sides.forEach((side, si) => side.rows.forEach((r, ri) => r.cells.forEach((c, ci) => {
       const q = rowQty[si]?.[ri]?.[ci] ?? 0;
-      if (c.product.trim() && q > 0) map.set(c.product, (map.get(c.product) ?? 0) + q);
+      if (!c.product.trim() || q <= 0) return;
+      const code = (c.code ?? "").trim();
+      const key = `${code}|${c.product}`;
+      const cur = map.get(key);
+      if (cur) cur.qty += q;
+      else map.set(key, { name: c.product, code, qty: q });
     })));
-    const lineItems = [...map.entries()].map(([d, q]) => lineItemFor(d, q));
+    const lineItems = [...map.values()].map(({ name, code, qty }) => {
+      const base = lineItemFor(name, qty);
+      // The cell's own catalogue code is authoritative when present.
+      return code ? { ...base, code } : base;
+    });
     if (!lineItems.length) return false;
     patchDraft({ lineItems, rowQty, slots: undefined, segQty: undefined, stockChecked: false });
     return true;

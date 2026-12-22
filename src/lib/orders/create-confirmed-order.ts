@@ -8,6 +8,7 @@ import { buildCategoryLookup, groupIntoCategoryLines, priceLinesByCategory } fro
 import { ensureOrderOnWhiteboard } from "@/lib/models/WhiteboardOrder";
 import { normalizeOrderSource } from "@/lib/order-source";
 import { finalizeInvoiceCredit } from "@/lib/credit-notes";
+import { applyStockDeduction, type StockRequirement } from "@/lib/orders/stock";
 
 export interface ConfirmedOrderInput {
   planogram?: { id?: string; name?: string };
@@ -96,7 +97,11 @@ async function createOrderAndInvoice(body: ConfirmedOrderInput | ApprovedProform
         agent: body.agent ?? {},
         orderSource: normalizeOrderSource(body.orderSource),
         lineItems: normalizedLines,
-        componentRequirements: Array.isArray(body.componentRequirements) ? body.componentRequirements : [],
+        // Deduct the checked components from inventory now — the stock step
+        // promises "Inventory will be deducted when you confirm the order".
+        componentRequirements: await applyStockDeduction(
+          Array.isArray(body.componentRequirements) ? (body.componentRequirements as StockRequirement[]) : [],
+        ),
         subtotal,
         shipping,
         vatRate,

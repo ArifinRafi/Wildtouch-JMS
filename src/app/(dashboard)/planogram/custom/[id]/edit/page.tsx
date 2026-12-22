@@ -20,7 +20,7 @@ function toSideStates(pg: CustomPlanogram): SideState[] {
     columns: Math.max(1, s.columns || 1),
     rows: s.rows.map((r) => ({
       description: r.description ?? "",
-      cells: r.cells.map((c) => ({ product: c.product ?? "", image: c.image ?? "", qty: c.qty ?? 0 })),
+      cells: r.cells.map((c) => ({ product: c.product ?? "", code: c.code ?? "", image: c.image ?? "", qty: c.qty ?? 0 })),
     })),
     charms: s.charms ?? "",
   }));

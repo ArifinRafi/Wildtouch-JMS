@@ -36,10 +36,21 @@ export default function InventoryStepPage() {
     if (draft.isBackOrder || draft.isProforma) router.replace(draft.isProforma ? "/orders/new/client?proforma=1" : "/orders/new/client");
   }, [draft.isBackOrder, draft.isProforma, router]);
 
-  // Map: normalized product name -> Product (for BOM lookup)
-  const productByName = useMemo(() => {
+  // Lookups for BOM resolution. Many catalogue products share a display name
+  // across product lines (Magnet "Leopard" vs Pin Badge "Leopard"), so a line
+  // item's product code is authoritative; names are only a legacy fallback.
+  const productByCode = useMemo(() => {
     const m = new Map<string, (typeof products)[number]>();
-    for (const p of products) m.set(normalizeName(p.name), p);
+    for (const p of products) if (p.code?.trim()) m.set(p.code.trim().toLowerCase(), p);
+    return m;
+  }, [products]);
+  const productsByName = useMemo(() => {
+    const m = new Map<string, (typeof products)[number][]>();
+    for (const p of products) {
+      const k = normalizeName(p.name);
+      const list = m.get(k);
+      if (list) list.push(p); else m.set(k, [p]);
+    }
     return m;
   }, [products]);
 
@@ -54,8 +65,29 @@ export default function InventoryStepPage() {
     const reqMap = new Map<string, Requirement>();
     const noBomList: { description: string; qtyOrdered: number }[] = [];
 
+    // Pass 1: resolve what's unambiguous (by code, or a unique name) and note
+    // which product group dominates this order — used to break name ties.
+    const resolve = (li: (typeof draft.lineItems)[number]) => {
+      const byCode = li.code ? productByCode.get(li.code.trim().toLowerCase()) : undefined;
+      if (byCode) return byCode;
+      const candidates = productsByName.get(normalizeName(li.description)) ?? [];
+      return candidates.length === 1 ? candidates[0] : undefined;
+    };
+    const groupVotes = new Map<string, number>();
     for (const li of draft.lineItems) {
-      const product = productByName.get(normalizeName(li.description));
+      const g = resolve(li)?.group?.trim();
+      if (g) groupVotes.set(g, (groupVotes.get(g) ?? 0) + 1);
+    }
+    const dominantGroup = [...groupVotes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+
+    for (const li of draft.lineItems) {
+      let product = resolve(li);
+      if (!product) {
+        // Ambiguous name (legacy planogram without codes): prefer the product
+        // from this order's dominant line, else the first candidate.
+        const candidates = productsByName.get(normalizeName(li.description)) ?? [];
+        product = candidates.find((p) => p.group?.trim() === dominantGroup) ?? candidates[0];
+      }
       const comps = product?.components ?? [];
       if (!comps.length) {
         noBomList.push({ description: li.description, qtyOrdered: li.qtyOrdered });
@@ -75,7 +107,7 @@ export default function InventoryStepPage() {
       return as - bs || a.code.localeCompare(b.code);
     });
     return { requirements, noBom: noBomList };
-  }, [draft.lineItems, productByName, stockByCode]);
+  }, [draft.lineItems, productByCode, productsByName, stockByCode]);
 
   const shortCount = requirements.filter((r) => r.available < r.qtyRequired).length;
   const okCount = requirements.length - shortCount;
